@@ -1,0 +1,24 @@
+name: Archive previous Etqan download once
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/archive-etqan-v1-0-1.yml']
+permissions:
+  contents: write
+concurrency:
+  group: archive-etqan-v1-0-1
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Withdraw old public link without deleting its files
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view etqan-v1.0.2 --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'if .isDraft == false and ([.assets[] | select(.name == "etqan-v1.0.2.apk" and .size == 68665973)] | length) == 1 then "verified new APK" else error("new public APK unavailable") end'
+          gh release edit etqan-v1.0.1 --repo "$GITHUB_REPOSITORY" --draft=true
+          gh release view etqan-v1.0.1 --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '{isDraft,assets:[.assets[].name]}'
