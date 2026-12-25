@@ -1,0 +1,40 @@
+name: Publish Etqan v1.0.2 once
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-etqan-v1-0-2.yml']
+permissions:
+  contents: write
+concurrency:
+  group: etqan-v1-0-2-publication
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish identical APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if gh release view etqan-v1.0.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release tag already exists; refusing duplicate"
+            exit 1
+          fi
+          gh release download etqan-v1.0.1 --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir .
+          echo 'bf06cf8bb9d165497b6eb9a416c2ff20fc3041f83bc63b0718c6576c7b6e2f9c  app-release.apk' | sha256sum -c -
+          mv app-release.apk etqan-v1.0.2.apk
+          cat > release-notes.md <<'EOF'
+          إصدار توزيع تجريبي جديد لتطبيق إتقان، باستخدام ملف APK المرفوع بتاريخ 25 ديسمبر 2026 دون إعادة بناء أو تعديل.
+
+          - معرّف حزمة Android الجديدة: `com.abdullah.etqan`
+          - رقم Android داخل الملف: `1.0.0` (versionCode: 1)
+          - وسم إصدار التوزيع في GitHub: `etqan-v1.0.2`
+
+          **تنبيه:** يختلف معرّف الحزمة عن النسخة السابقة (`com.example.etqan1_new`)، لذلك لن تثبت النسخة الجديدة كتحديث مباشر للقديمة. احتفظ بالتطبيق القديم وبياناته قبل تثبيت الجديد.
+          EOF
+          gh release create etqan-v1.0.2 "etqan-v1.0.2.apk" --repo "$GITHUB_REPOSITORY" --target "12dc824623b1c62f8251ec9216852f4b0fe2411c" --title "إتقان | Etqan v1.0.2" --prerelease --notes-file release-notes.md
+          gh release view etqan-v1.0.2 --repo "$GITHUB_REPOSITORY" --json tagName,url,isPrerelease,assets
